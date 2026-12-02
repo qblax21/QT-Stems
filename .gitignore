@@ -17,3 +17,5 @@ users.json
 sessions-*.json
 *.local.md
 activity.log*
+*.local.html
+test-screenshots/
