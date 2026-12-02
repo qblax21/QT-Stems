@@ -1,0 +1,28 @@
+# Secret scan for QT Stems: gitleaks' built-in rules plus things specific to this project.
+title = "QT Stems"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tailscale-magicdns-name"
+description = "A Tailscale MagicDNS address (reveals the host's tailnet)"
+regex = '''[a-z0-9-]+\.tail[0-9a-f]{4,}\.ts\.net'''
+keywords = [".ts.net"]
+
+[[rules]]
+id = "tailscale-ip"
+description = "A Tailscale (CGNAT 100.64.0.0/10) address"
+regex = '''\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d{1,3}\.\d{1,3}\b'''
+keywords = ["100."]
+
+[[rules]]
+id = "qt-private-files"
+description = "Private QT Stems files must never be committed"
+path = '''(^|/)(users\.json|passcode\.txt|sessions(-[a-z0-9_-]+)?\.json|activity\.log(\.\d+)?|[^/]+\.local\.(md|html))$'''
+
+[[rules]]
+id = "argon2-hash"
+description = "A stored argon2 passcode hash"
+regex = '''\$argon2(id|i|d)\$v=\d+\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]{8,}\$[A-Za-z0-9+/]{16,}'''
+keywords = ["$argon2"]
