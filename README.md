@@ -62,7 +62,7 @@ python users.py reset alex       # new passcode, printed once; the old one stops
 python users.py remove alex      # cut them off (--delete-songs also deletes their songs)
 ```
 
-A friend sees only their own Library, sessions and downloads, uploads to and splits on this PC (one at a time, two queued at most), and cannot open anyone else's songs or the owner's backup and error pages. Defaults: 5 GB of songs and 200 MB per upload per friend (`--quota-gb`, `--upload-mb`). Songs made before accounts existed belong to the owner. Five wrong passcodes lock an address out for ten minutes. Friend passcodes are stored only as salted argon2 hashes in `users.json` (not committed), so they cannot be looked up later: use `reset` if one is lost.
+A friend sees only their own Library, sessions and downloads, uploads to and splits on this PC (one at a time, two queued at most), and cannot open anyone else's songs or the owner's backup and error pages. Defaults: 5 GB of songs and 200 MB per upload per friend (`--quota-gb`, `--upload-mb`). Songs made before accounts existed belong to the owner. Five wrong passcodes lock an address out for ten minutes. Sign-ins, wrong passcodes, lockouts, uploads and finished or failed splits are written to `activity.log` (rotated at 1 MB, four files kept, never passcodes or audio); the owner sees the last 50 under Settings > Activity. Friend passcodes are stored only as salted argon2 hashes in `users.json` (not committed), so they cannot be looked up later: use `reset` if one is lost.
 
 ### From your phone
 1. Find your PC's IPv4 address (`ipconfig`), or its Tailscale address (starts with `100.`) when away from home.

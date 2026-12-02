@@ -4,6 +4,8 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
+import logging.handlers
 import os
 import re
 import shutil
@@ -42,7 +44,7 @@ def _load_passcode() -> str:
 PASSCODE = _load_passcode()
 MAX_UPLOAD_MB = int(os.environ.get("QT_MAX_UPLOAD_MB", "500"))
 OWNER = {"id": users.OWNER_ID, "name": "Owner", "admin": True}
-ADMIN_PATHS = ("/api/backup", "/api/restore", "/api/last-error")  # the owner's own housekeeping, never for friends
+ADMIN_PATHS = ("/api/backup", "/api/restore", "/api/last-error", "/api/activity")  # the owner's own housekeeping, never for friends
 MAX_FAILS, FAIL_WINDOW = 5, 600  # wrong passcodes allowed per address, per ten minutes
 LOGIN_FAILS = {}
 
@@ -96,6 +98,9 @@ async def require_passcode(request: Request, call_next):
             if key:  # a request with no passcode at all is just the app asking; only real guesses count
                 recent.append(now)
                 LOGIN_FAILS[ip] = recent
+                activity("login_failed", ip=ip, tries=len(recent))
+                if len(recent) == MAX_FAILS:
+                    activity("lockout", ip=ip, minutes=FAIL_WINDOW // 60)
                 if len(LOGIN_FAILS) > 2000:
                     LOGIN_FAILS.clear()
             await asyncio.sleep(0.5)  # slow down guessing
@@ -135,6 +140,7 @@ LIBRARY_DIR = BASE_DIR / "library"  # original uploads, kept so every song sent 
 LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
 SESSIONS_FILE = BASE_DIR / "sessions.json"
 USERS_FILE = BASE_DIR / "users.json"  # friends and their passcodes; managed with users.py
+ACTIVITY_FILE = BASE_DIR / "activity.log"  # who signed in, uploaded, finished: never passcodes or audio
 BACKUP_DIR = BASE_DIR / "backups"
 SESSIONS_LOCK = threading.Lock()
 JOB_ID_RE = re.compile(r"^[0-9a-f]{10}$")
@@ -151,6 +157,54 @@ JOBS = {}
 RUN_LOCK = threading.Lock()
 _current = {"job": None}
 _hooked = False
+
+
+_ACTIVITY = {"path": None, "logger": None}
+_LAST_LOGIN = {}
+
+
+def _activity_logger() -> logging.Logger:
+    """A rotating log (1 MB x 4 files at most) at ACTIVITY_FILE; rebuilt if the path changes (tests point it elsewhere)."""
+    if _ACTIVITY["path"] != ACTIVITY_FILE:
+        log = logging.getLogger("quicktune.activity")
+        for h in list(log.handlers):
+            log.removeHandler(h)
+            h.close()
+        handler = logging.handlers.RotatingFileHandler(ACTIVITY_FILE, maxBytes=1_000_000, backupCount=3, encoding="utf-8", delay=True)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        log.addHandler(handler)
+        log.setLevel(logging.INFO)
+        log.propagate = False
+        _ACTIVITY.update(path=ACTIVITY_FILE, logger=log)
+    return _ACTIVITY["logger"]
+
+
+def activity(event: str, user: str = "", ip: str = "", **details):
+    """One line of JSON per event. Callers pass only names, sizes and ids: never passcodes, never audio."""
+    try:
+        row = {"time": round(time.time(), 1), "event": event, "user": user, "ip": ip}
+        row.update({k: v for k, v in details.items() if v not in (None, "")})
+        _activity_logger().info(json.dumps(row, ensure_ascii=False))
+    except Exception:
+        pass  # the log must never break a request
+
+
+def recent_activity(limit: int = 50) -> list:
+    lines = []
+    for path in (ACTIVITY_FILE.with_name(ACTIVITY_FILE.name + ".1"), ACTIVITY_FILE):  # the newest rotated file, then the live one
+        try:
+            lines += path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            pass
+    out = []
+    for line in reversed(lines):
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+        if len(out) >= limit:
+            break
+    return out
 
 
 def log_error(text: str):
@@ -300,10 +354,12 @@ def run_job(job_id: str, source_path: Path, work_dir: Path, model: str, device: 
                 log_error(traceback.format_exc())
 
             job.update(status="done", stage="done", percent=100.0, outputs=outputs)
+            activity("job_done", user=owner, job=job_id, model=model, seconds=round(time.time() - job.get("started", time.time())))
         threading.Thread(target=_detail_quietly, args=(job_id,), daemon=True).start()  # restore the original's detail in the background
     except BaseException as e:  # Demucs calls sys.exit() on some failures
         log_error(f"{type(e).__name__}: {e}\n\n{traceback.format_exc()}")
         job.update(status="error", stage="error", error=str(e) or type(e).__name__)
+        activity("job_failed", user=owner, job=job_id, model=model, error=(str(e) or type(e).__name__)[:200])
     finally:
         _current["job"] = None
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -365,9 +421,24 @@ def health():
     return {"status": "ok", "service": "quick-tune-demucs", "device": "self-hosted", "auth": bool(PASSCODE or users.load(USERS_FILE)), "busy": waiting}
 
 
+@app.get("/api/activity")
+def activity_feed():
+    """The owner's view of the last 50 events (admin-only via ADMIN_PATHS)."""
+    names = {f["id"]: f["name"] for f in users.load(USERS_FILE)}
+    names[users.OWNER_ID] = "You"
+    events = recent_activity(50)
+    for e in events:
+        e["name"] = names.get(e.get("user"), e.get("user") or "")
+    return {"events": events}
+
+
 @app.get("/api/auth-check")
 def auth_check(request: Request):
     u = _user(request)  # reaching this means the passcode (if any) was accepted
+    ip, now = _client_ip(request), time.time()
+    if now - _LAST_LOGIN.get((u["id"], ip), 0) > 600:  # the app checks on every page load; one entry per person and address per 10 minutes
+        _LAST_LOGIN[(u["id"], ip)] = now
+        activity("login", user=u["id"], ip=ip)
     return {"ok": True, "user": {"id": u["id"], "name": u["name"], "admin": u["admin"]}}
 
 
@@ -449,6 +520,7 @@ def separate(
         "_done": 0,
         "_owner": user["id"],
     }
+    activity("upload", user=user["id"], ip=_client_ip(request), job=job_id, file=source_path.name[:120], mb=round(written / 1e6, 1), model=model)
     threading.Thread(
         target=run_job, args=(job_id, source_path, work_dir, model, device, stem, title.strip()[:200], user["id"]), daemon=True
     ).start()
