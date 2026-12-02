@@ -2,6 +2,7 @@
 at least 44 x 44 px. Screenshots land in test-screenshots/ (CI uploads them). Needs Playwright + Chromium; skipped
 when they are not installed."""
 import os
+import re
 import sys
 import threading
 from http.server import ThreadingHTTPServer
@@ -64,6 +65,7 @@ def browser():
 def phone(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 800}, device_scale_factor=2, is_mobile=True, has_touch=True)
     page.on("dialog", lambda d: d.dismiss())
+    page.route(re.compile(r"^https?://[^/]+:(8000|8443)/"), lambda route: route.abort())  # no backend, same on every machine
     return page
 
 
