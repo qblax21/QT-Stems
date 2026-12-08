@@ -80,6 +80,11 @@ details > summary{min-height:44px;padding-block:12px;line-height:20px}
   .stem{grid-template-columns:1fr auto;row-gap:.2rem}
   .stem .stemGain{grid-column:1 / -1;grid-row:2}
 }
+.inviteList{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.inviteList li{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.86rem;min-width:0}
+.inviteList li span{overflow-wrap:anywhere;min-width:0}
+.inviteList button{min-height:44px;padding:0 1rem;border-radius:12px;background:var(--offset);font-weight:600;flex:none}
+.lock .tertiary{width:100%}
 </style>
 </head>
 <body>
@@ -176,9 +181,10 @@ details > summary{min-height:44px;padding-block:12px;line-height:20px}
 <section class="screen hidden" id="libraryScreen"><div class="hero"><h1>Library</h1><p>Every song you split, from any device, is saved on your PC. Tap one to practice it without uploading again.</p></div><div class="field"><input id="libSearch" type="search" placeholder="Search songs" autocomplete="off" /></div><div class="note hidden" id="libraryNote"></div><div class="row"><span class="subtle" id="libStats"></span><div class="libBar" id="libBar"></div></div><div id="libraryList" class="stack"></div></section>
 <section class="screen hidden" id="sessionsScreen"><div class="hero"><h1>Saved sessions</h1><p>Sessions remember the song, loop, speed, mix and notes. They are kept in this browser.</p></div><div class="card stack"><div class="persistGrid"><button class="secondary" id="exportAllBtn">Export All</button><label class="tertiary" for="importPack">Import Pack</label><input id="importPack" type="file" accept="application/json" style="display:none" /></div></div><div id="sessionsList" class="stack"></div></section>
 <section class="screen hidden" id="settingsScreen"><div class="hero"><h1>Settings</h1><p>The Demucs backend runs on your own computer. <span id="whoAmI"></span></p></div><div class="card stack"><div class="field"><label for="backendBase">Backend address</label><input id="backendBase" value="http://localhost:8000" /></div><div class="row"><span>Model</span><span class="subtle" id="settingsModel">htdemucs</span></div><div class="row"><span>Device</span><span class="subtle" id="settingsDevice">cpu</span></div><div class="row"><span>Status</span><span class="subtle good" id="backendHealthText">not checked</span></div><button class="secondary" id="checkHealthBtn">Check Backend</button></div>
-<div class="card stack" id="backupCard"><div class="row"><strong>Backup</strong><span class="subtle" id="backupStatus">–</span></div><div class="note">Saves your sessions, song names, chords, layout and practice log. Song audio is not included (it can be split again). The PC also saves one by itself every day in its backups folder.</div><div class="row"><span>Long songs on a phone</span><select id="phoneQuality"><option value="full">Full detail (may be mono)</option><option value="stereo">Stereo (softer treble)</option></select></div><div class="subtle">Applies next time you open a song. A phone can only hold so much audio, so a long song has to give up either stereo or treble.</div><div class="grid2"><button class="secondary" id="backupBtn">Back up now</button><label class="tertiary" for="restoreFile" style="text-align:center">Restore…</label></div><input id="restoreFile" type="file" accept=".zip,application/zip" style="display:none" /><div class="note hidden" id="backupNote"></div></div><div class="card stack hidden" id="activityCard"><div class="row"><strong>Activity</strong><button class="secondary" id="activityBtn">Refresh</button></div><div class="note">Sign-ins, wrong passcodes, lockouts, uploads and finished songs for everyone, newest first (last 50). Only you can see this.</div><ol class="activityList" id="activityList"></ol></div></section>
+<div class="card stack" id="backupCard"><div class="row"><strong>Backup</strong><span class="subtle" id="backupStatus">–</span></div><div class="note">Saves your sessions, song names, chords, layout and practice log. Song audio is not included (it can be split again). The PC also saves one by itself every day in its backups folder.</div><div class="row"><span>Long songs on a phone</span><select id="phoneQuality"><option value="full">Full detail (may be mono)</option><option value="stereo">Stereo (softer treble)</option></select></div><div class="subtle">Applies next time you open a song. A phone can only hold so much audio, so a long song has to give up either stereo or treble.</div><div class="grid2"><button class="secondary" id="backupBtn">Back up now</button><label class="tertiary" for="restoreFile" style="text-align:center">Restore…</label></div><input id="restoreFile" type="file" accept=".zip,application/zip" style="display:none" /><div class="note hidden" id="backupNote"></div></div><div class="card stack hidden" id="activityCard"><div class="row"><strong>Activity</strong><button class="secondary" id="activityBtn">Refresh</button></div><div class="note">Sign-ins, wrong passcodes, lockouts, uploads and finished songs for everyone, newest first (last 50). Only you can see this.</div><ol class="activityList" id="activityList"></ol></div><div class="card stack hidden" id="inviteCard"><div class="row"><strong>Invite a friend</strong></div><div class="note">Makes a link that works once. Your friend opens it (with Tailscale connected) and picks their own passcode, so you never see it.</div><div class="field"><label for="inviteName">Their name</label><input id="inviteName" maxlength="60" autocomplete="off" placeholder="Alex" /></div><div class="field"><label for="inviteHours">Link works for</label><select id="inviteHours"><option value="24">1 day</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></div><button class="secondary" id="inviteMake">Make invite link</button><div class="stack hidden" id="inviteOut"><div class="field"><label for="inviteLink">Send this link to them</label><input id="inviteLink" readonly /></div><button class="secondary" id="inviteCopy">Copy link</button></div><div class="note hidden" id="inviteNote"></div><ol class="inviteList" id="inviteList"></ol></div><div class="card stack hidden" id="passCard"><div class="row"><strong>Change passcode</strong></div><div class="field"><label for="passCur">Current passcode</label><input id="passCur" type="password" autocomplete="current-password" /></div><div class="field"><label for="passNew">New passcode (8 or more characters)</label><input id="passNew" type="password" autocomplete="new-password" /></div><div class="field"><label for="passNew2">New passcode again</label><input id="passNew2" type="password" autocomplete="new-password" /></div><button class="secondary" id="passBtn">Change passcode</button><div class="note hidden" id="passNote"></div></div></section>
 <nav class="footerNav"><button class="active" data-screen="import">Import</button><button data-screen="practice">Practice</button><button data-screen="library">Library</button><button data-screen="sessions">Sessions</button><button data-screen="settings">Settings</button></nav>
 </section></main>
+<div id="invite" class="lock hidden"><div class="card stack"><strong id="inviteTitle">Welcome to QT Stems</strong><p class="subtle" id="inviteText">Checking your invite…</p><input id="invitePass" type="password" autocomplete="new-password" placeholder="Choose a passcode (8+ characters)" /><input id="invitePass2" type="password" autocomplete="new-password" placeholder="Same passcode again" /><div class="note hidden" id="inviteErr"></div><button class="primary" id="inviteBtn">Save my passcode</button><button class="tertiary" id="inviteSkip">I already have a passcode</button></div></div>
 <div id="lock" class="lock hidden"><div class="card stack"><strong>Passcode needed</strong><p class="subtle">Enter your passcode.</p><input id="lockInput" type="password" autocomplete="current-password" placeholder="Passcode" /><div class="note hidden" id="lockErr"></div><button class="primary" id="lockBtn">Unlock</button></div></div>
 <audio id="masterAudio" crossorigin="anonymous"></audio>
 <script type="text/plain" id="qtWorklet">
@@ -359,7 +365,8 @@ const isBackend=u=>typeof u==='string'&&u.startsWith(backendBase());
 window.fetch=async(input,init={})=>{const url=typeof input==='string'?input:(input&&input.url)||''; const mine=isBackend(url);
   if(mine&&apiKey) init={...init,headers:{...(init.headers||{}),'X-QT-Key':apiKey}};
   const res=await rawFetch(input,init); if(mine&&res.status===401) showLock(); return res;};
-function showLock(msg){$('lock').classList.remove('hidden'); $('lockErr').textContent=msg||''; $('lockErr').classList.toggle('hidden',!msg); setTimeout(()=>$('lockInput').focus(),50);}
+let inviteToken=(location.hash.match(/(?:^#|&)invite=([A-Za-z0-9_-]{10,100})/)||[])[1]||'';
+function showLock(msg){if(inviteToken) return; $('lock').classList.remove('hidden'); $('lockErr').textContent=msg||''; $('lockErr').classList.toggle('hidden',!msg); setTimeout(()=>$('lockInput').focus(),50);}
 async function tryUnlock(){const key=$('lockInput').value.trim(); if(!key) return;
   try{const r=await rawFetch(`${backendBase()}/api/auth-check`,{headers:{'X-QT-Key':key}}); if(r.status===401) return showLock('That passcode is not right.'); if(r.status===429) return showLock((await r.json().catch(()=>({}))).detail||'Too many tries. Wait a few minutes.'); if(!r.ok) throw new Error();}
   catch{return showLock('Could not reach your PC.');}
@@ -376,9 +383,64 @@ async function whoAmI(){
       localStorage.setItem('qt.user',me.id); location.reload(); return;}
     localStorage.setItem('qt.user',me.id);
   }catch{}
-  $('whoAmI').textContent=`Signed in as ${me.name}.`; $('backupCard').classList.toggle('hidden',!me.admin); $('activityCard').classList.toggle('hidden',!me.admin); if(me.admin) loadActivity();}
+  $('whoAmI').textContent=`Signed in as ${me.name}.`; $('backupCard').classList.toggle('hidden',!me.admin); $('activityCard').classList.toggle('hidden',!me.admin); $('inviteCard').classList.toggle('hidden',!me.admin); $('passCard').classList.toggle('hidden',me.admin); if(me.admin){loadActivity(); loadInvites();}}
+/* ---------- invite links: a friend opens one and picks their own passcode ---------- */
+const postJSON=(path,body,raw)=>(raw?rawFetch:fetch)(`${backendBase()}${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+function inviteErr(msg){$('inviteErr').textContent=msg||''; $('inviteErr').classList.toggle('hidden',!msg);}
+function leaveInvite(){inviteToken=''; history.replaceState(null,'',location.pathname+location.search); $('invite').classList.add('hidden');}
+async function startInvite(){
+  if(!inviteToken) return;
+  $('invite').classList.remove('hidden'); $('lock').classList.add('hidden');
+  try{const r=await postJSON('/api/invite/check',{token:inviteToken},true); const d=await r.json().catch(()=>({}));
+    if(!r.ok){$('inviteText').textContent=''; inviteErr(d.detail||'This invite link does not work.'); $('invitePass').classList.add('hidden'); $('invitePass2').classList.add('hidden'); $('inviteBtn').classList.add('hidden'); return;}
+    $('inviteTitle').textContent=`Welcome, ${d.name}!`;
+    $('inviteText').textContent=`Choose your own passcode. It is your login on every device, so keep it to yourself. This link works once, until ${new Date(d.expires*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`;
+    setTimeout(()=>$('invitePass').focus(),50);}
+  catch{$('inviteText').textContent=''; inviteErr('Could not reach the PC. Is Tailscale connected? Then open the link again.');}}
+async function redeemInvite(){
+  const a=$('invitePass').value, b=$('invitePass2').value;
+  if(a.length<8) return inviteErr('Use at least 8 characters.');
+  if(a!==b) return inviteErr('The two passcodes are not the same.');
+  $('inviteBtn').disabled=true;
+  try{const r=await postJSON('/api/invite/redeem',{token:inviteToken,passcode:a},true); const d=await r.json().catch(()=>({}));
+    if(!r.ok) return inviteErr(d.detail||'That did not work. Try again.');
+    apiKey=a; try{localStorage.setItem('qt.key',a);}catch{} $('invitePass').value=$('invitePass2').value='';
+    leaveInvite(); whoAmI(); syncSessions(); showResumeCard();}
+  catch{inviteErr('Could not reach the PC. Try again.');}
+  finally{$('inviteBtn').disabled=false;}}
+$('inviteBtn').onclick=redeemInvite; $('invitePass2').addEventListener('keydown',e=>{if(e.key==='Enter') redeemInvite();});
+$('inviteSkip').onclick=()=>{leaveInvite(); showLock();};
+function inviteNote(msg,bad){$('inviteNote').textContent=msg; $('inviteNote').classList.toggle('hidden',!msg); $('inviteNote').classList.toggle('bad',!!bad);}
+async function loadInvites(){
+  let items=[]; try{const r=await fetch(`${backendBase()}/api/invites`); if(!r.ok) return; items=(await r.json()).invites||[];}catch{return;}
+  $('inviteList').replaceChildren(...items.map(i=>{const li=document.createElement('li'), span=document.createElement('span'), b=document.createElement('button');
+    span.textContent=`${i.name}: link open until ${new Date(i.expires*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
+    b.textContent='Cancel'; b.onclick=async()=>{await fetch(`${backendBase()}/api/invites/${encodeURIComponent(i.id)}`,{method:'DELETE'}); loadInvites();};
+    li.append(span,b); return li;}));}
+$('inviteMake').onclick=async()=>{
+  const name=$('inviteName').value.trim(); if(!name) return inviteNote('Type their name first.',true);
+  try{const r=await postJSON('/api/invites',{name,hours:+$('inviteHours').value}); const d=await r.json().catch(()=>({}));
+    if(!r.ok) return inviteNote(d.detail||'Could not make the link.',true);
+    $('inviteLink').value=`${location.origin}${location.pathname}#invite=${d.token}`; $('inviteOut').classList.remove('hidden'); $('inviteName').value='';
+    inviteNote(`Works once, until ${new Date(d.expires*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}. Anyone with the link can use it, so send it only to ${d.name}. It is not shown again.`);
+    loadInvites();}
+  catch{inviteNote('Could not reach the PC.',true);}};
+$('inviteCopy').onclick=()=>{const el=$('inviteLink'); const done=()=>{$('inviteCopy').textContent='Copied'; setTimeout(()=>$('inviteCopy').textContent='Copy link',1500);};
+  try{navigator.clipboard.writeText(el.value).then(done,()=>{el.select();});}catch{el.select();}};
+/* ---------- a friend changes their own passcode ---------- */
+function passNote(msg,bad){$('passNote').textContent=msg; $('passNote').classList.toggle('hidden',!msg); $('passNote').classList.toggle('bad',!!bad);}
+$('passBtn').onclick=async()=>{
+  const cur=$('passCur').value, a=$('passNew').value, b=$('passNew2').value;
+  if(!cur) return passNote('Type your current passcode.',true);
+  if(a.length<8) return passNote('Use at least 8 characters for the new one.',true);
+  if(a!==b) return passNote('The two new passcodes are not the same.',true);
+  try{const r=await postJSON('/api/passcode',{current:cur,new:a}); const d=await r.json().catch(()=>({}));
+    if(!r.ok) return passNote(d.detail||'Could not change it.',true);
+    apiKey=a; try{localStorage.setItem('qt.key',a);}catch{} $('passCur').value=$('passNew').value=$('passNew2').value='';
+    passNote('Changed. Use the new passcode on your other devices too.');}
+  catch{passNote('Could not reach the PC.',true);}};
 /* ---------- owner-only activity log ---------- */
-const ACTIVITY_WORDS={login:'signed in',login_failed:'wrong passcode',lockout:'locked out for',upload:'uploaded',job_done:'finished splitting',job_failed:'split failed'};
+const ACTIVITY_WORDS={login:'signed in',login_failed:'wrong passcode',lockout:'locked out for',upload:'uploaded',job_done:'finished splitting',job_failed:'split failed',invite_created:'made an invite for',invite_used:'joined with an invite',invite_failed:'used a bad invite link',passcode_changed:'changed their passcode'};
 async function loadActivity(){
   const list=$('activityList'); let events=[];
   try{const r=await fetch(`${backendBase()}/api/activity`); if(!r.ok) return; events=(await r.json()).events||[];}catch{return;}
@@ -387,8 +449,8 @@ async function loadActivity(){
     const d=new Date(e.time*1000), t=document.createElement('time'), span=document.createElement('span');
     t.textContent=d.toDateString()===new Date().toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'});
     const who=e.name||(e.ip?`Someone at ${e.ip}`:'Someone'), word=ACTIVITY_WORDS[e.event]||e.event;
-    const extra=e.event==='upload'?` ${e.file||''} (${e.mb} MB)`:e.event==='lockout'?` ${e.minutes} min`:e.event==='job_done'?` in ${e.seconds}s`:e.event==='job_failed'?`: ${e.error||''}`:'';
-    span.textContent=`${who} ${word}${extra}`; if(['login_failed','lockout','job_failed'].includes(e.event)) span.className='bad';
+    const extra=e.event==='upload'?` ${e.file||''} (${e.mb} MB)`:e.event==='lockout'?` ${e.minutes} min`:e.event==='job_done'?` in ${e.seconds}s`:e.event==='job_failed'?`: ${e.error||''}`:e.event==='invite_created'?` ${e.friend||''}`:'';
+    span.textContent=`${who} ${word}${extra}`; if(['login_failed','lockout','job_failed','invite_failed'].includes(e.event)) span.className='bad';
     li.append(t,span); return li;}));}
 $('activityBtn').onclick=loadActivity;
 const screens={import:$('importScreen'),practice:$('practiceScreen'),library:$('libraryScreen'),sessions:$('sessionsScreen'),settings:$('settingsScreen')};
@@ -936,7 +998,7 @@ $('offlineRetry').addEventListener('click',pingBackend); setInterval(pingBackend
 // Over HTTPS (Tailscale Serve) the backend is published on :8443; plain http uses :8000 directly.
 if(location.protocol==='https:') $('backendBase').value=`https://${location.hostname}:8443`;
 else if(location.protocol==='http:'&&!['localhost','127.0.0.1',''].includes(location.hostname)) $('backendBase').value=`http://${location.hostname}:8000`;
-whoAmI(); syncSessions(); pingBackend();
+startInvite(); whoAmI(); syncSessions(); pingBackend();
 /* ---------- tools: show, hide, collapse and reorder the practice cards ---------- */
 const TOOLS=(()=>{
   const defaults={order:[],hidden:[],collapsed:['trainer','metronome','notes','log']};

@@ -120,3 +120,36 @@ def test_field_guide_fits_a_phone(browser, width):
     page.wait_for_timeout(300)
     check(page, f"guide-{width}")
     page.close()
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_invite_and_passcode_cards_fit_a_phone(base, browser, width):
+    page = phone(browser, width)
+    page.goto(base + "/qt-stems.html")
+    page.wait_for_timeout(800)
+    page.evaluate("""() => {
+        document.getElementById('lock').classList.add('hidden');
+        for (const s of document.querySelectorAll('.screen')) s.classList.add('hidden');
+        document.getElementById('settingsScreen').classList.remove('hidden');
+        for (const id of ['inviteCard', 'inviteOut', 'inviteNote', 'passCard', 'passNote']) document.getElementById(id).classList.remove('hidden');
+        document.getElementById('inviteLink').value = location.origin + '/qt-stems.html#invite=' + 'x'.repeat(32);
+        const li = document.createElement('li'), span = document.createElement('span'), b = document.createElement('button');
+        span.textContent = 'A friend with a long name: link open until Dec 11, 9:00 PM'; b.textContent = 'Cancel';
+        li.append(span, b); document.getElementById('inviteList').append(li);
+        document.getElementById('inviteCard').scrollIntoView();
+    }""")
+    page.wait_for_timeout(150)
+    check(page, f"app-invite-cards-{width}")
+    page.close()
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_invite_welcome_screen_fits_a_phone(base, browser, width):
+    page = phone(browser, width)
+    page.goto(base + "/qt-stems.html#invite=" + "x" * 32)  # the backend is blocked, so this also shows the error state
+    page.wait_for_timeout(800)
+    assert page.is_visible("#invite") and not page.is_visible("#lock")
+    check(page, f"app-invite-error-{width}")
+    page.evaluate("""() => { for (const id of ['invitePass', 'invitePass2', 'inviteBtn']) document.getElementById(id).classList.remove('hidden'); }""")
+    check(page, f"app-invite-{width}")
+    page.close()

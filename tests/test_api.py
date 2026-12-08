@@ -24,6 +24,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(backend, "USERS_FILE", tmp_path / "users.json")
     monkeypatch.setattr(backend, "ACTIVITY_FILE", tmp_path / "activity.log")
     monkeypatch.setattr(backend, "ERROR_LOG", tmp_path / "last_error.txt")
+    monkeypatch.setattr(backend, "INVITES_FILE", tmp_path / "invites.json")
     backend._LAST_LOGIN.clear()
     monkeypatch.setattr(backend, "MAX_UPLOAD_MB", 500)
     backend.LOGIN_FAILS.clear()

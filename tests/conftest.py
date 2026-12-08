@@ -24,7 +24,7 @@ os.environ.pop("QT_PASSCODE", None)  # an owner passcode from the developer's sh
 _ROOT_TEXT = os.path.normcase(str(ROOT)) + os.sep
 _PROTECTED = re.compile(  # relative to ROOT, normalised to forward slashes and lower case
     r"^(stems|library|backups)(/|$)"
-    r"|^(users\.json|passcode\.txt|sessions(-[^/]+)?\.json|activity\.log[^/]*|last_error\.txt|weekly-backup\.json)$"
+    r"|^(users\.json|passcode\.txt|sessions(-[^/]+)?\.json|activity\.log[^/]*|last_error\.txt|weekly-backup\.json|invites\.json)$"
 )
 _WATCHED = {"open", "os.listdir", "os.scandir", "os.remove", "os.unlink", "os.rmdir", "os.rename", "os.replace",
             "os.mkdir", "shutil.rmtree", "shutil.copyfile", "shutil.move", "os.truncate"}

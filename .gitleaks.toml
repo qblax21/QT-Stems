@@ -19,7 +19,7 @@ keywords = ["100."]
 [[rules]]
 id = "qt-private-files"
 description = "Private QT Stems files must never be committed"
-path = '''(^|/)(users\.json|passcode\.txt|sessions(-[a-z0-9_-]+)?\.json|activity\.log(\.\d+)?|weekly-backup\.json|qt-weekly-[^/]+\.zip|[^/]+\.local\.(md|html))$'''
+path = '''(^|/)(users\.json|passcode\.txt|sessions(-[a-z0-9_-]+)?\.json|activity\.log(\.\d+)?|weekly-backup\.json|invites\.json|qt-weekly-[^/]+\.zip|[^/]+\.local\.(md|html))$'''
 
 [[rules]]
 id = "argon2-hash"

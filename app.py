@@ -46,9 +46,27 @@ def _load_passcode() -> str:
 PASSCODE = _load_passcode()
 MAX_UPLOAD_MB = int(os.environ.get("QT_MAX_UPLOAD_MB", "500"))
 OWNER = {"id": users.OWNER_ID, "name": "Owner", "admin": True}
-ADMIN_PATHS = ("/api/backup", "/api/restore", "/api/last-error", "/api/activity")  # the owner's own housekeeping, never for friends
+ADMIN_PATHS = ("/api/backup", "/api/restore", "/api/last-error", "/api/activity", "/api/invites")  # the owner's own housekeeping, never for friends
 MAX_FAILS, FAIL_WINDOW = 5, 600  # wrong passcodes allowed per address, per ten minutes
 LOGIN_FAILS = {}
+INVITE_PATHS = ("/api/invite/check", "/api/invite/redeem")  # opened from an invite link, before the friend has a passcode
+GUEST = {"id": "", "name": "", "admin": False, "max_upload_mb": 1}
+
+
+def _locked_out(ip: str, now: float) -> list | None:
+    """This address's recent wrong guesses, or None if it has had too many."""
+    recent = [t for t in LOGIN_FAILS.get(ip, []) if now - t < FAIL_WINDOW]
+    return None if len(recent) >= MAX_FAILS else recent
+
+
+def _count_failure(ip: str, recent: list, now: float, event: str = "login_failed"):
+    recent.append(now)
+    LOGIN_FAILS[ip] = recent
+    activity(event, ip=ip, tries=len(recent))
+    if len(recent) == MAX_FAILS:
+        activity("lockout", ip=ip, minutes=FAIL_WINDOW // 60)
+    if len(LOGIN_FAILS) > 2000:
+        LOGIN_FAILS.clear()
 
 
 def _client_ip(request: Request) -> str:
@@ -89,22 +107,18 @@ def _user(request: Request) -> dict:
 @app.middleware("http")
 async def require_passcode(request: Request, call_next):
     path = request.url.path
-    if request.method != "OPTIONS" and path != "/api/health":
+    if request.method != "OPTIONS" and path in INVITE_PATHS:
+        user = GUEST  # no passcode yet; the endpoints count bad links against the same lockout
+    elif request.method != "OPTIONS" and path != "/api/health":
         key = request.headers.get("x-qt-key", "")
         ip, now = _client_ip(request), time.time()
-        recent = [t for t in LOGIN_FAILS.get(ip, []) if now - t < FAIL_WINDOW]
-        if len(recent) >= MAX_FAILS:
+        recent = _locked_out(ip, now)
+        if recent is None:
             return JSONResponse({"detail": "Too many wrong passcodes. Try again in a few minutes."}, status_code=429)
         user = identify(key)
         if user is None:
             if key:  # a request with no passcode at all is just the app asking; only real guesses count
-                recent.append(now)
-                LOGIN_FAILS[ip] = recent
-                activity("login_failed", ip=ip, tries=len(recent))
-                if len(recent) == MAX_FAILS:
-                    activity("lockout", ip=ip, minutes=FAIL_WINDOW // 60)
-                if len(LOGIN_FAILS) > 2000:
-                    LOGIN_FAILS.clear()
+                _count_failure(ip, recent, now)
             await asyncio.sleep(0.5)  # slow down guessing
             return JSONResponse({"detail": "Passcode required"}, status_code=401)
         request.state.user = user
@@ -436,6 +450,100 @@ def auth_check(request: Request):
         _LAST_LOGIN[(u["id"], ip)] = now
         activity("login", user=u["id"], ip=ip)
     return {"ok": True, "user": {"id": u["id"], "name": u["name"], "admin": u["admin"]}}
+
+
+# ---- invites and passcodes ---------------------------------------------------------------------------------------
+
+INVITES_FILE = DATA_DIR / "invites.json"  # pending invite links (only a hash of each), managed here or with users.py
+USERS_LOCK = threading.Lock()
+
+
+@app.post("/api/invites")
+def make_invite(payload: dict):
+    """Owner only (ADMIN_PATHS): a one-time link where a friend picks their own passcode. The token is shown once."""
+    if not (PASSCODE or users.load(USERS_FILE)):
+        raise HTTPException(status_code=400, detail="Set your own passcode first (passcode.txt): with none, the server is open to everyone.")
+    try:
+        hours = float(payload.get("hours") or users.INVITE_HOURS)
+        with USERS_LOCK:
+            token, inv = users.create_invite(INVITES_FILE, USERS_FILE, str(payload.get("name") or ""), hours)
+    except (TypeError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    activity("invite_created", user=users.OWNER_ID, friend=inv["id"], hours=round(hours, 1))
+    return {"token": token, "id": inv["id"], "name": inv["name"], "expires": inv["expires"]}
+
+
+@app.get("/api/invites")
+def pending_invites():
+    return {"invites": [{"id": i["id"], "name": i["name"], "expires": i["expires"]} for i in users.load_invites(INVITES_FILE)]}
+
+
+@app.delete("/api/invites/{friend_id}")
+def cancel_invite(friend_id: str):
+    with USERS_LOCK:
+        if not users.cancel_invite(INVITES_FILE, friend_id):
+            raise HTTPException(status_code=404, detail="No pending invite for that name.")
+    return {"ok": True}
+
+
+async def _invite_guard(request: Request, payload: dict):
+    """The same lockout as passcodes: a bad or used link counts as a wrong guess from this address."""
+    ip, now = _client_ip(request), time.time()
+    recent = _locked_out(ip, now)
+    if recent is None:
+        raise HTTPException(status_code=429, detail="Too many wrong tries. Try again in a few minutes.")
+    token = payload.get("token")
+    invite = users.find_invite(INVITES_FILE, token) if isinstance(token, str) else None
+    if not invite:
+        _count_failure(ip, recent, now, "invite_failed")
+        await asyncio.sleep(0.5)
+        raise HTTPException(status_code=404, detail="This invite link has expired or was already used. Ask for a new one.")
+    return ip, invite
+
+
+@app.post("/api/invite/check")
+async def check_invite(request: Request, payload: dict):
+    _, invite = await _invite_guard(request, payload)
+    return {"name": invite["name"], "expires": invite["expires"]}
+
+
+@app.post("/api/invite/redeem")
+async def redeem_invite(request: Request, payload: dict):
+    ip, _ = await _invite_guard(request, payload)
+    passcode = payload.get("passcode")
+    def redeem():  # argon2 is slow on purpose: keep it (and the lock) off the event loop
+        with USERS_LOCK:
+            return users.redeem_invite(INVITES_FILE, USERS_FILE, payload["token"], passcode if isinstance(passcode, str) else "", PASSCODE)
+    try:
+        friend = await asyncio.to_thread(redeem)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    activity("invite_used", user=friend["id"], ip=ip)
+    return {"ok": True, "user": {"id": friend["id"], "name": friend["name"], "admin": False}}
+
+
+@app.post("/api/passcode")
+def change_passcode(request: Request, payload: dict):
+    """A friend changes their own passcode. The owner's lives in passcode.txt on the PC."""
+    user = _user(request)
+    if user["admin"]:
+        raise HTTPException(status_code=400, detail="Your passcode is the one in passcode.txt on the PC; change it there.")
+    current, new = payload.get("current"), payload.get("new")
+    ip, now = _client_ip(request), time.time()
+    try:
+        with USERS_LOCK:
+            users.change_passcode(USERS_FILE, user["id"], current if isinstance(current, str) else "", new if isinstance(new, str) else "", PASSCODE)
+    except users.WrongPasscode as e:
+        recent = _locked_out(ip, now)
+        if recent is not None:
+            _count_failure(ip, recent, now)
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    activity("passcode_changed", user=user["id"], ip=ip)
+    return {"ok": True}
 
 
 @app.get("/api/last-error")
