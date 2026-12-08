@@ -16,7 +16,9 @@ A self-hosted music practice app. Upload a song, split it into stems with [Demuc
 - **Loop by chord:** switch on "Loop chords", tap a chord to loop it, tap a second one to loop everything between them.
 - **Practice log:** time practiced per day and per song, loops, top speed, and your streak (kept on each device).
 - **Backup:** Settings has Back up now and Restore. The PC also saves one by itself daily in `backups/` (the newest 14 are kept). Song audio is not included.
-- **Weekly backup:** once a week the PC also saves the users file, the activity log and every friend's library (songs, uploads, sessions) to a folder you choose, keeping the newest 4: `python weekly_backup.py set-folder "D:\QT Backups"` (or set `QT_WEEKLY_BACKUP_DIR`; default `backups/weekly`). `python weekly_backup.py now` makes one immediately; `.estore-weekly.ps1 <zip> -DryRun` shows what a restore would do, and without `-DryRun` it puts back only what is missing (add `-Overwrite` to replace; old copies are kept). `/status` shows when the last one ran.
+- **Separation engine:** stem splitting goes through one interface (`engines.py`). `QT_ENGINE=demucs` (default) uses Demucs on this PC; `QT_ENGINE=spleeter` is a stub for Deezer's Spleeter, which needs `pip install spleeter` first and only does 4 stems or vocals + backing. No paid service is used.
+- **Weekly backup:** once a week the PC also saves the users file, the activity log and every friend's library (songs, uploads, sessions) to a folder you choose, keeping the newest 4: `python weekly_backup.py set-folder "D:\QT Backups"` (or set `QT_WEEKLY_BACKUP_DIR`; default `backups/weekly`). `python weekly_backup.py now` makes one immediately; `.
+estore-weekly.ps1 <zip> -DryRun` shows what a restore would do, and without `-DryRun` it puts back only what is missing (add `-Overwrite` to replace; old copies are kept). `/status` shows when the last one ran.
 - **Download the mix** (your levels, speed and key) as an MP3.
 - Purple and silver theme with light and dark modes, installable on a phone's home screen.
 

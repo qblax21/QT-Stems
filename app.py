@@ -22,6 +22,7 @@ from starlette.background import BackgroundTask
 
 import backup
 import chords
+import engines
 import fidelity
 import users
 import weekly_backup
@@ -298,25 +299,19 @@ def run_demucs(input_path: Path, output_root: Path, model: str, device: str, ste
 
 
 def collect_stem_files(source_path: Path, output_root: Path, model: str):
-    track_name = source_path.stem
-    stem_dir = output_root / model / track_name
-
+    stem_dir = output_root / model / source_path.stem  # where Demucs writes
     if not stem_dir.exists():
         raise RuntimeError(f"Stem directory not found: {stem_dir}")
+    return engines.stem_files(stem_dir)
 
-    allowed_stems = BASE_STEMS | {"no_" + b for b in BASE_STEMS}
-    allowed_exts = {".wav", ".mp3", ".flac"}
 
-    files = []
-    for p in stem_dir.iterdir():
-        if p.is_file() and p.stem.lower() in allowed_stems and p.suffix.lower() in allowed_exts:
-            files.append(p)
+ENGINE_NAME = engines.chosen()  # QT_ENGINE: demucs (default) or spleeter; see engines.py
+engines.make(ENGINE_NAME, run=None, collect=None)  # a typo in QT_ENGINE stops the server at start, not at the first upload
 
-    if not files:
-        raise RuntimeError(f"No separated stem audio files found inside: {stem_dir}")
 
-    files.sort(key=lambda p: p.stem.lower())
-    return files
+def engine() -> engines.SeparationEngine:
+    """The configured engine. Demucs's steps are looked up when called, so they stay replaceable (tests stub them)."""
+    return engines.make(ENGINE_NAME, run=lambda *a: run_demucs(*a), collect=lambda *a: collect_stem_files(*a))
 
 
 def run_job(job_id: str, source_path: Path, work_dir: Path, model: str, device: str, stem: str = "", title: str = "", owner: str = users.OWNER_ID):
@@ -326,17 +321,15 @@ def run_job(job_id: str, source_path: Path, work_dir: Path, model: str, device: 
             _current["job"] = job
             job.update(status="running", stage="separate", percent=0.0, started=time.time())
 
-            run_demucs(source_path, work_dir, model, device, stem)
+            stem_files = engine().separate(source_path, work_dir, model, device, stem)
             job.update(stage="saving", percent=100.0)
-
-            stem_files = collect_stem_files(source_path, work_dir, model)
 
             public_dir = STEMS_DIR / job_id
             public_dir.mkdir(parents=True, exist_ok=True)
             try:  # first, so the song is theirs from the moment its files exist
                 (public_dir / "meta.json").write_text(json.dumps({
                     "title": title or source_path.stem, "model": model, "device": device, "stem": stem,
-                    "created": time.time(), "original": source_path.name, "owner": owner,
+                    "created": time.time(), "original": source_path.name, "owner": owner, "engine": ENGINE_NAME,
                 }), encoding="utf-8")
             except Exception:
                 log_error(traceback.format_exc())
@@ -348,7 +341,7 @@ def run_job(job_id: str, source_path: Path, work_dir: Path, model: str, device: 
                 outputs[stem_file.stem.lower()] = f"/stems/{job_id}/{target.name}"
 
             if not outputs:
-                raise RuntimeError("Demucs finished, but no output audio files were copied.")
+                raise RuntimeError("Separation finished, but no output audio files were copied.")
 
             try:  # library bookkeeping must never fail a finished separation
                 shutil.copy2(source_path, LIBRARY_DIR / f"{job_id}{source_path.suffix.lower()}")
@@ -420,7 +413,7 @@ def make_detail(request: Request, song_id: str):
 @app.get("/api/health")
 def health():
     waiting = sum(1 for j in list(JOBS.values()) if j.get("status") in ("queued", "running"))
-    return {"status": "ok", "service": "quick-tune-demucs", "device": "self-hosted", "auth": bool(PASSCODE or users.load(USERS_FILE)), "busy": waiting,
+    return {"status": "ok", "service": "quick-tune-demucs", "device": "self-hosted", "auth": bool(PASSCODE or users.load(USERS_FILE)), "busy": waiting, "engine": ENGINE_NAME,
             "last_backup": WEEKLY["last"]}  # only a time: never the folder, which may name a drive or a person
 
 
@@ -483,6 +476,11 @@ def separate(
         raise HTTPException(status_code=400, detail=f"Unknown stem: {stem}")
     if stem in SIX_STEM_ONLY and model != "htdemucs_6s":
         raise HTTPException(status_code=400, detail=f"'{stem}' needs the 6-stem model (htdemucs_6s).")
+
+    try:
+        engine().check(model, stem)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     user = _user(request)
     if not user["admin"]:
