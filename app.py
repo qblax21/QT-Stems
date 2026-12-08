@@ -24,6 +24,7 @@ import backup
 import chords
 import fidelity
 import users
+import weekly_backup
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="Quick Tune Demucs Backend")
@@ -418,7 +419,8 @@ def make_detail(request: Request, song_id: str):
 @app.get("/api/health")
 def health():
     waiting = sum(1 for j in list(JOBS.values()) if j.get("status") in ("queued", "running"))
-    return {"status": "ok", "service": "quick-tune-demucs", "device": "self-hosted", "auth": bool(PASSCODE or users.load(USERS_FILE)), "busy": waiting}
+    return {"status": "ok", "service": "quick-tune-demucs", "device": "self-hosted", "auth": bool(PASSCODE or users.load(USERS_FILE)), "busy": waiting,
+            "last_backup": WEEKLY["last"]}  # only a time: never the folder, which may name a drive or a person
 
 
 @app.get("/api/activity")
@@ -790,7 +792,33 @@ def _auto_backup_loop():
         time.sleep(3600)
 
 
+WEEKLY = {"last": None, "error": None}  # newest weekly backup (epoch seconds), for /status
+
+
+def weekly_backup_folder() -> Path:
+    return weekly_backup.folder(BASE_DIR / "weekly-backup.json", BACKUP_DIR / "weekly")
+
+
+def weekly_backup_tick(now: float | None = None):
+    """Make the weekly backup if the newest one is a week old. Called hourly; safe to call any time."""
+    dest = weekly_backup_folder()
+    try:
+        if weekly_backup.due(dest, now):
+            weekly_backup.make(dest, USERS_FILE, ACTIVITY_FILE, STEMS_DIR, LIBRARY_DIR, SESSIONS_FILE.parent)
+        WEEKLY.update(last=weekly_backup.last_backup(dest), error=None)
+    except Exception as e:  # an unplugged backup drive must not take the server down
+        WEEKLY["error"] = f"{type(e).__name__}: {e}"
+        log_error("Weekly backup failed\n\n" + traceback.format_exc())
+
+
+def _weekly_backup_loop():
+    while True:
+        weekly_backup_tick()
+        time.sleep(3600)
+
+
 @app.on_event("startup")
 def start_auto_backup():
     if os.environ.get("QT_AUTOBACKUP", "1") != "0":
         threading.Thread(target=_auto_backup_loop, daemon=True).start()
+        threading.Thread(target=_weekly_backup_loop, daemon=True).start()

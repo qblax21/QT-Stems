@@ -19,3 +19,4 @@ sessions-*.json
 activity.log*
 *.local.html
 test-screenshots/
+weekly-backup.json

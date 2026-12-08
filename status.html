@@ -20,6 +20,7 @@ button{min-height:44px}
 <div class="row"><span>Page server</span><span id="page" class="good">up</span></div>
 <div class="row"><span>Splitting service</span><span id="api">checking…</span></div>
 <div class="row"><span>Songs waiting or splitting</span><span id="busy">–</span></div>
+<div class="row"><span>Last weekly backup</span><span id="backup">–</span></div>
 <div class="row"><span>Checked</span><span id="when">–</span></div>
 </div>
 <p id="hint" class="sub"></p>
@@ -35,9 +36,14 @@ async function check(){
     const h = await r.json();
     $('api').textContent='up'; $('api').className='good';
     $('busy').textContent = h.busy ?? '–';
+    const b=$('backup');
+    if(h.last_backup){const d=new Date(h.last_backup*1000), days=(Date.now()-d)/864e5;
+      b.textContent=d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      b.className=days>8?'warn':'good';}
+    else{b.textContent='none yet'; b.className='warn';}
     if((h.busy||0)>0) $('hint').textContent='The PC is busy splitting songs, so yours may wait a little.';
   }catch(e){
-    $('api').textContent='not reachable'; $('api').className='bad'; $('busy').textContent='–';
+    $('api').textContent='not reachable'; $('api').className='bad'; $('busy').textContent='–'; $('backup').textContent='–'; $('backup').className='';
     $('hint').textContent='The page loads but the splitting service does not answer. Is Tailscale on? If it still fails, send the owner a screenshot of this page.';
   }
   $('when').textContent=new Date().toLocaleTimeString();
