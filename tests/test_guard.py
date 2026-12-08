@@ -56,3 +56,14 @@ def test_code_and_temp_files_are_not_blocked(tmp_path):
     assert (ROOT / "tests").is_dir() and os.listdir(ROOT / "tests")
     (tmp_path / "users.json").write_text("{}")
     assert conftest.real_data_path(ROOT / "users.py") is None and conftest.real_data_path(ROOT / "stems") == "stems"
+
+
+def test_deleting_a_temp_folder_with_data_like_names_is_allowed(tmp_path, monkeypatch):
+    """rmtree on Linux opens 'stems', 'users.json'... by bare name inside the folder being deleted: not real data."""
+    junk = tmp_path / "junk"
+    for name in ("stems/aaaaaaaaaa", "library", "backups"):
+        (junk / name).mkdir(parents=True)
+    (junk / "users.json").write_text("{}")
+    monkeypatch.chdir(ROOT)  # the bare names would otherwise point at the real data next to the code
+    shutil.rmtree(junk)
+    assert not junk.exists() and not conftest.VIOLATIONS

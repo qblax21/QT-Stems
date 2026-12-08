@@ -50,12 +50,25 @@ def real_data_path(path) -> str | None:
     return rel if _PROTECTED.match(rel) else None
 
 
+def _inside_rmtree() -> bool:
+    """On Linux, shutil.rmtree opens entries by bare name relative to an already-open folder (its own path was checked
+    by the shutil.rmtree event). Those names must not be read as relative to the working directory."""
+    f = sys._getframe(2)
+    for _ in range(6):
+        if f is None:
+            return False
+        if f.f_code.co_name.startswith("_rmtree") and f.f_code.co_filename.endswith("shutil.py"):
+            return True
+        f = f.f_back
+    return False
+
+
 def _hook(event, args):
     if event not in _WATCHED or not args:
         return
     for candidate in args[:2] if event in ("os.rename", "os.replace", "shutil.copyfile", "shutil.move") else args[:1]:
         rel = real_data_path(candidate)
-        if rel:
+        if rel and not (isinstance(candidate, (str, bytes)) and not os.path.isabs(candidate) and _inside_rmtree()):
             VIOLATIONS.append(f"{event} {rel}")
             raise RealDataTouched(f"A test touched real data: {event} {rel}. Use the temp data folder (QT_DATA_DIR).")
 
