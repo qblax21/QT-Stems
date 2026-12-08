@@ -148,8 +148,9 @@ def test_restore_ignores_paths_that_escape(tmp_path, data):
         wb.restore(not_ours, **paths)
 
 
-def test_command_line_restore(data, tmp_path, capsys):
+def test_command_line_restore(data, tmp_path, capsys, monkeypatch):
     base, paths = data
+    monkeypatch.delenv("QT_WEEKLY_BACKUP_DIR", raising=False)  # use the default folder under the data folder
     wb.main(["now"], base=base, config_file=tmp_path / "cfg.json")
     made = wb.list_backups(base / "backups" / "weekly")
     assert len(made) == 1

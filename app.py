@@ -35,7 +35,7 @@ def _load_passcode() -> str:
     value = os.environ.get("QT_PASSCODE", "").strip()
     if value:
         return value
-    f = Path(__file__).resolve().parent / "passcode.txt"
+    f = users.DATA_DIR / "passcode.txt"
     try:
         return f.read_text(encoding="utf-8").strip()
     except Exception:
@@ -134,15 +134,16 @@ app.add_middleware(
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-STEMS_DIR = BASE_DIR / "stems"
+DATA_DIR = users.DATA_DIR  # QT_DATA_DIR, else this folder: everything below is people's data
+STEMS_DIR = DATA_DIR / "stems"
 STEMS_DIR.mkdir(parents=True, exist_ok=True)
-ERROR_LOG = BASE_DIR / "last_error.txt"
-LIBRARY_DIR = BASE_DIR / "library"  # original uploads, kept so every song sent from any device lives on this PC
+ERROR_LOG = DATA_DIR / "last_error.txt"
+LIBRARY_DIR = DATA_DIR / "library"  # original uploads, kept so every song sent from any device lives on this PC
 LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-SESSIONS_FILE = BASE_DIR / "sessions.json"
-USERS_FILE = BASE_DIR / "users.json"  # friends and their passcodes; managed with users.py
-ACTIVITY_FILE = BASE_DIR / "activity.log"  # who signed in, uploaded, finished: never passcodes or audio
-BACKUP_DIR = BASE_DIR / "backups"
+SESSIONS_FILE = DATA_DIR / "sessions.json"
+USERS_FILE = DATA_DIR / "users.json"  # friends and their passcodes; managed with users.py
+ACTIVITY_FILE = DATA_DIR / "activity.log"  # who signed in, uploaded, finished: never passcodes or audio
+BACKUP_DIR = DATA_DIR / "backups"
 SESSIONS_LOCK = threading.Lock()
 JOB_ID_RE = re.compile(r"^[0-9a-f]{10}$")
 BASE_STEMS = {"vocals", "drums", "bass", "other", "guitar", "piano"}
@@ -573,7 +574,7 @@ def library(request: Request):
         })
     items.sort(key=lambda i: i["created"], reverse=True)
     total = sum(i["bytes"] for i in items)
-    free = shutil.disk_usage(BASE_DIR).free
+    free = shutil.disk_usage(DATA_DIR).free
     if not user["admin"]:
         free = min(free, max(0, user["quota_mb"] * 1_000_000 - total))  # what a friend sees as "space left" is their allowance
     return {"songs": items, "total_bytes": total, "disk_free_bytes": free}
@@ -796,7 +797,7 @@ WEEKLY = {"last": None, "error": None}  # newest weekly backup (epoch seconds), 
 
 
 def weekly_backup_folder() -> Path:
-    return weekly_backup.folder(BASE_DIR / "weekly-backup.json", BACKUP_DIR / "weekly")
+    return weekly_backup.folder(DATA_DIR / "weekly-backup.json", BACKUP_DIR / "weekly")
 
 
 def weekly_backup_tick(now: float | None = None):

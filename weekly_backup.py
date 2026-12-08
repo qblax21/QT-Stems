@@ -29,7 +29,7 @@ from pathlib import Path
 import users
 
 BASE_DIR = Path(__file__).resolve().parent
-CONFIG_FILE = BASE_DIR / "weekly-backup.json"
+CONFIG_FILE = users.DATA_DIR / "weekly-backup.json"
 KEEP = 4
 WEEK = 7 * 24 * 3600
 PREFIX = "qt-weekly-"
@@ -43,7 +43,7 @@ MEMBER_RE = re.compile(
 STORED = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".flac"}  # already compressed: zipping them again only costs time
 
 
-def folder(config_file: Path = CONFIG_FILE, default: Path = BASE_DIR / "backups" / "weekly") -> Path:
+def folder(config_file: Path = CONFIG_FILE, default: Path = users.DATA_DIR / "backups" / "weekly") -> Path:
     env = os.environ.get("QT_WEEKLY_BACKUP_DIR", "").strip()
     if env:
         return Path(env)
@@ -194,7 +194,7 @@ def restore(zip_path: Path, users_file: Path, activity_file: Path, stems_dir: Pa
 
 # ---- command line -------------------------------------------------------------------------------------------
 
-def main(argv=None, base: Path = BASE_DIR, config_file: Path | None = None) -> int:
+def main(argv=None, base: Path = users.DATA_DIR, config_file: Path | None = None) -> int:
     config_file = config_file or base / "weekly-backup.json"
     paths = dict(users_file=base / "users.json", activity_file=base / "activity.log", stems_dir=base / "stems",
                  library_dir=base / "library", data_dir=base)

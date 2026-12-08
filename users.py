@@ -30,6 +30,7 @@ KEY_LENGTH = 10  # 31**10 is roughly 8e14 guesses
 DEFAULT_QUOTA_MB = 5000
 DEFAULT_UPLOAD_MB = 200
 BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("QT_DATA_DIR") or BASE_DIR)  # where users, songs and logs live; tests point it at a temp folder
 _HASHER = PasswordHasher()
 
 
@@ -129,7 +130,7 @@ def owner_key() -> str:
     if value:
         return value
     try:
-        return (BASE_DIR / "passcode.txt").read_text(encoding="utf-8").strip()
+        return (DATA_DIR / "passcode.txt").read_text(encoding="utf-8").strip()
     except Exception:
         return ""
 
@@ -141,7 +142,7 @@ def _find(people, who):
     return next((p for p in people if p["id"] == who), None)
 
 
-def main(argv=None, users_file: Path = BASE_DIR / "users.json", stems_dir: Path = BASE_DIR / "stems", library_dir: Path = BASE_DIR / "library") -> int:
+def main(argv=None, users_file: Path = DATA_DIR / "users.json", stems_dir: Path = DATA_DIR / "stems", library_dir: Path = DATA_DIR / "library") -> int:
     ap = argparse.ArgumentParser(prog="users.py", description="Manage who can use Quick Tune.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add", help="create a friend")
